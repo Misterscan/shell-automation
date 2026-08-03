@@ -1,0 +1,41 @@
+// example.sesi
+// A detailed but safe example of utilizing the shell-automation Sesi toolkit.
+// This script performs read-only operations and safe data backups.
+
+allow "index" in with {
+    health_check, count_files, env_get, backup_dir
+}
+
+print "=== 🛡️  Sesi Safe Automation Example ==="
+
+print "[1] Performing Non-Destructive Health Checks..."
+// The health_check function will safely query process lists without terminating anything.
+let processes = health_check(["node", "npm", "zsh", "bash"])
+
+print "[2] Reading Environment Safely..."
+// Reading from the environment is purely a read operation.
+let user = env_get("USER")
+let term = env_get("TERM")
+print "  👤 Current User:" user
+print "  💻 Terminal Type:" term
+
+print "[3] Scanning Workspace Files (Read-Only)..."
+// Recursively count files without modifying the file system.
+let total_sesi_scripts = count_files("./", "sesi")
+let total_js = count_files("./", "js")
+print "  📁 Sesi Scripts Found:" str(total_sesi_scripts)
+print "  📁 JS Files Found:" str(total_js)
+
+print "[4] Performing a Safe Backup..."
+// Creating a backup is a safe write operation that archives a target folder
+// into a designated backup directory without altering the source files.
+print "  Archiving the ./bin/ directory..."
+let backup_path = backup_dir("./bin", "./backups_safe")
+
+if len(backup_path) > 0 {
+    print "  ✅ Backup successfully created at:" backup_path
+} else {
+    print "  ⚠️ Backup creation skipped or failed."
+}
+
+print "=== ✅ Automation Example Complete ==="
