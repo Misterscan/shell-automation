@@ -20,7 +20,7 @@ env.example          Environment variable template
 ## Setup
 
 ```bash
-sesi install
+sesi install Misterscan/shell-automation#v1.0.0
 cp sesi_modules/shell-automation/env.example .env   # then fill in real values
 ```
 
