@@ -1,7 +1,7 @@
 // Native shell execution wrappers and system automation utilities for Sesi.
 // Integrates directory compilation, git synchronization, command-logging, and more.
 allow "helpers/safe" in with {
-  readFile, file_exists,
+  readFile, fileExists,
   writeFile, log
 }
 allow "std/time" in with {format, now}
@@ -204,11 +204,11 @@ export fn brew_update_package(packageName: string) -> any {
 export fn update_node_dependencies() -> any {
   print "⚡ Updating Node.js dependencies..."
   try {
-    if file_exists("yarn.lock") {
+    if fileExists("yarn.lock") {
       run_command("yarn upgrade")
       print "✓ Dependencies updated."
       return "Dependencies updated via Yarn at " + timestamp
-    } else if file_exists("package-lock.json") {
+    } else if fileExists("package-lock.json") {
       run_command("npm update")
       print "✓ Dependencies updated."
       return "Dependencies updated via npm at " + timestamp
@@ -226,7 +226,7 @@ export fn update_node_dependencies() -> any {
 export fn run_sesi(scriptPath: string, localMode: bool, checkMode: bool, logName: string = "sesi_run") -> string {
   print "⚡ Running Sesi script:" scriptPath "\n"
 
-  if scriptPath == "" || !file_exists(scriptPath) || !ends_with(scriptPath, ".sesi") {
+  if scriptPath == "" || !fileExists(scriptPath) || !ends_with(scriptPath, ".sesi") {
     print "⚠️ Invalid script path provided:" scriptPath
     return "Invalid script path provided: " + scriptPath
   }
