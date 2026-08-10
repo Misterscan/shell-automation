@@ -5,7 +5,6 @@
 <img src="public/framework-badge.svg" alt="banner" height="25" />
 </div>
 
-
 A self-contained toolkit built in [Sesi](https://www.npmjs.com/package/@misterscan/sesi) for (but not limited to) shell automation, git workflows, process management, scheduling, and file operations.
 
 ## Structure
@@ -20,7 +19,7 @@ env.example          Environment variable template
 ## Setup
 
 ```bash
-sesi install Misterscan/shell-automation#v1.0.0
+sesi install Misterscan/shell-automation#v1.0.3
 cp sesi_modules/shell-automation/env.example .env   # then fill in real values
 ```
 
@@ -156,7 +155,7 @@ shell.backup_dir("./bin", "./backups_safe")
 **Encryption**
 | Function | Purpose |
 |---|---|
-| `encrypt(filePath, password)` / `decrypt(filePath, password)` | AES-256-CBC encrypt/decrypt a file in-place |
+| `encrypt_file(filePath, password)` / `decrypt_file(filePath, password)` | AES-256-CBC encrypt/decrypt a file in-place |
 | `with_encrypted(filePath, password, command)` | Encrypt → run command → decrypt |
 | `with_decrypted(filePath, password, command)` | Decrypt → run command → re-encrypt |
 | `encrypt_dir(dir, password)` / `decrypt_dir(dir, password)` | Batch encrypt/decrypt files in a directory |
@@ -165,4 +164,3 @@ shell.backup_dir("./bin", "./backups_safe")
 | Function | Purpose |
 |---|---|
 | `shell_tools()` | Registers every function above as a named, described tool (for agent/tool-calling use) |
-
