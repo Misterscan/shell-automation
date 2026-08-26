@@ -5,70 +5,71 @@ allow "helpers/safe" in with {
   writeFile, log
 }
 allow "std/time" in with {format, now}
+allow "lib/ansi" in as TERM
 
-let timestamp = now | format({"timeStyle": "medium", "dateStyle": "short"})
+let timestamp = now | format({"timeStyle": "medium", "dateStyle": "short"}) | swap(" ", "_") | swap(":", "-") | swap("/", "-") | swap(",", "")
 
 // Executes a shell command and returns the output, with error handling
 export fn run_command(command: string) -> any {
-  show "⚡ Executing command:" command
+  TERM.info("Executing command: " + command)
   try {
     let output = run(command)
-    show "✓ Command executed successfully."
+    TERM.success("Command executed successfully.")
     return output
   } catch (err) {
-    show "⚠️ Command execution failed. Check the command syntax and environment."
-    return err
+    TERM.error("Command execution failed. Check the command syntax and environment.")
+    err.message
   }
 }
 
 // Runs a command and logs the standard output to a text file
 export fn run_command_log(command: string, logName: string) -> any {
-  show "⚡ Executing command and logging to:" logName + ".log"
+  TERM.info("Executing command and logging to: " + logName + ".log")
   try {
     let output = run(command)
     log(logName, "[" + timestamp + "]\n" + output)
-    show "✓ Command completed and written to log."
+    TERM.success("Command completed and written to log.")
     return output
   } catch (err) {
     log(logName, "[" + timestamp + "]\n" + "ERROR: Command execution failed.\nCommand: " + command)
-    show "⚠️ Command execution failed."
-    return err
+    TERM.error("Command execution failed.")
+    err.message
   }
 }
 
 // Executes git add, commit, and push programmatically
 export fn git_commit_and_push(commitMessage: string) -> any {
-  show "⚡ Starting Git synchronization..."
+  TERM.info("Starting Git synchronization...")
   try {
     run_command("git add .")
-    show "  -> Added files to index"
+    TERM.info("  -> Added files to index")
     run_command("git commit -m \"" + commitMessage + "\"")
-    show "  -> Committed changes:" commitMessage
+    TERM.info("  -> Committed changes: " + commitMessage)
     run_command("git push")
-    show "  -> Pushed upstream successfully!"
+    TERM.success("  -> Pushed upstream successfully!")
     return "Pushed successfully at " + timestamp
   } catch (err) {
-    show "⚠️ Git command failed. Verify repository state and permissions."
-    return err
+    TERM.error("Git command failed. Verify repository state and permissions.")
+    err.message
   }
 }
 
 // Compresses a folder into a zip archive (supports Mac/Linux zip and Windows PowerShell fallbacks)
 export fn zip_directory(sourceDir: string, zipPath: string) -> any {
-  show "⚡ Packaging directory:" sourceDir "to" zipPath
+  TERM.info("Packaging directory: " + sourceDir + " to " + zipPath)
   try {
     // Mac/Linux native zip
     run_command("zip -r " + zipPath + " " + sourceDir)
-    show "✓ Success!"
+    TERM.success("Success!")
     return "Zip archive created successfully at " + timestamp
   } catch (e1) {
     try {
       // Windows PowerShell fallback
       run_command("powershell Compress-Archive -Path " + sourceDir + " -DestinationPath " + zipPath + " -Force")
-      show "✓ Success!"
+      TERM.success("Success!")
       return "Zip archive created successfully at " + timestamp
     } catch (e2) {
-      show "⚠️ Compression failed. Ensure zip CLI or PowerShell archive utilities are installed."
+      TERM.error("Compression failed. Ensure zip CLI or PowerShell archive utilities are installed.")
       return e2
     }
   }
@@ -78,201 +79,202 @@ export fn zip_directory(sourceDir: string, zipPath: string) -> any {
 
 // Curl wrapper for downloading files with error handling
 export fn download_from(url: string, outputPath: string) -> any {
-  show "⚡ Downloading from URL:" url
+  TERM.info("Downloading from URL: " + url)
   try {
     run_command("curl -L -o " + outputPath + " " + "\"" + url + "\"")
-    show "✓ Success!"
+    TERM.success("Success!")
     return "Download completed successfully at " + timestamp
   } catch (err) {
-    show "⚠️ Download failed. Check the URL and network connection."
-    return err
+    TERM.error("Download failed. Check the URL and network connection.")
+    err.message
   }
 }
 
 // Curl wrapper for uploading files via POST with error handling
 export fn upload_to(url: string, filePath: string) -> any {
-  show "⚡ Uploading file to URL:" url
+  TERM.info("Uploading file to URL: " + url)
   try {
     run_command("curl -X POST -F 'file=@" + filePath + "' " + url)
-    show "✓ Success!"
+    TERM.success("Success!")
     return "Upload completed successfully at " + timestamp
   } catch (err) {
-    show "⚠️ Upload failed. Check the URL, file path, and network connection."
-    return err
+    TERM.error("Upload failed. Check the URL, file path, and network connection.")
+    err.message
   }
 }
 
 // POST template using Sesi's native HTTP client
 export fn POST(url: string, apiKey: string, content_type: string, user_agent: string, data: string) -> any {
-  show "⚡ Sending POST request to URL:" url
+  TERM.info("Sending POST request to URL:" + url)
   let response = ""
   try {
     if len(apiKey) > 0 {
-      show "  → Using API key for authorization."
+      TERM.info("  → Using API key for authorization.")
       response = web_send(url, data, {"Content-Type": content_type, "User-Agent": user_agent, "Authorization": "Bearer " + apiKey})
     } else {
-      show "  → No API key provided; sending request without Authorization header."
+      TERM.warning("  → No API key provided; sending request without Authorization header.")
       response = web_send(url, data, {"Content-Type": content_type, "User-Agent": user_agent})
     }
 
-    show "✓ Success! POST request sent at " + timestamp
+    TERM.success("Success! POST request sent at " + timestamp)
     return response
   } catch (err) {
-    show "⚠️ POST request failed. Check the URL, content type, and network connection."
-    return err
+    TERM.error("POST request failed. Check the URL, content type, and network connection.")
+    err.message
   }
 }
 
 // GET template using Sesi's native HTTP client
 export fn GET(url: string, jsonResponse: bool = false) -> any {
-  show "⚡ Sending GET request to URL:" url
+  TERM.info("Sending GET request to URL: " + url)
   let response = ""
   try {
     if jsonResponse == true {
       response = web_get(url)
-      show "✓ Success! GET request sent at " + timestamp
+      TERM.success("Success! GET request sent at " + timestamp)
       return from_json(response)
     } else {
       response = web_get(url)
-      show "✓ Success! GET request sent at " + timestamp
+      TERM.success("Success! GET request sent at " + timestamp)
       return response
     }
   } catch (err) {
-    show "⚠️ GET request failed. Check the URL and network connection."
-    return err
+    TERM.error("GET request failed. Check the URL and network connection.")
+    err.message
   }
 }
 
 // Check Homebrew formulae and casks for updates
 export fn brew_check_updates() -> any {
-  show "⚡ Checking Homebrew for outdated formulae and casks..."
+  TERM.info("Checking Homebrew for outdated formulae and casks...")
   try {
     let outdated = run_command("brew outdated")
     if len(outdated) == 0 {
-      show "✓ All Homebrew packages are up to date."
+      TERM.success("All Homebrew packages are up to date.")
     } else {
-      show "🔔 Outdated packages found:\n" outdated
+      TERM.warning("Outdated packages found:\n" + outdated)
     }
     return outdated
   } catch (err) {
-    show "⚠️ Homebrew check failed. Ensure Homebrew is installed and accessible."
-    return err
+    TERM.error("Homebrew check failed. Ensure Homebrew is installed and accessible.")
+    err.message
   }
 }
 
 // Updates all Homebrew formulae and casks to their latest versions
 export fn brew_update_all() -> any {
-  show "⚡ Updating all Homebrew packages..."
+  TERM.info("Updating all Homebrew packages...")
   try {
     run_command("brew update")
     run_command("brew upgrade")
-    show "✓ Success! Homebrew packages updated at " + timestamp
+    TERM.success("Success! Homebrew packages updated at " + timestamp)
     return true
   } catch (err) {
-    show "⚠️ Homebrew update failed. Check your network connection and permissions."
-    return err
+    TERM.error("Homebrew update failed. Check your network connection and permissions.")
+    err.message
   }
 }
 
 // Installs a Homebrew formula or cask if not already installed
 export fn brew_install(packageName: string) -> any {
-  show "⚡ Installing Homebrew package:" packageName
+  TERM.info("Installing Homebrew package: " + packageName)
   try {
     run_command("brew install " + packageName)
-    show "✓ " packageName "installed successfully at " timestamp
+    TERM.success(packageName + " installed successfully at " + timestamp)
     return "Installed " + packageName
   } catch (err) {
-    show "⚠️ Homebrew installation failed for:" packageName
-    return err
+    TERM.error("Homebrew installation failed for: " + packageName)
+    err.message
   }
 }
 
 // Updates a specific Homebrew formula or cask to the latest version
 export fn brew_update_package(packageName: string) -> any {
-  show "⚡ Updating Homebrew package:" packageName
+  TERM.info("Updating Homebrew package:" + packageName)
   try {
     run_command("brew upgrade " + packageName)
-    show "✓ " packageName "updated at" timestamp
+    TERM.success(packageName + " updated at " + timestamp)
     return "Updated " + packageName
   } catch (err) {
-    show "⚠️ Package update failed for:" packageName
-    return err
+    TERM.error("Package update failed for: " + packageName)
+    err.message
   }
 }
 
 // Updates dependencies in package.json using npm or yarn, depending on the project setup
 export fn update_node_dependencies() -> any {
-  show "⚡ Updating Node.js dependencies..."
+  TERM.info("Updating Node.js dependencies...")
   try {
     if fileExists("yarn.lock") {
       run_command("yarn upgrade")
-      show "✓ Dependencies updated."
+      TERM.success("Dependencies updated.")
       return "Dependencies updated via Yarn at " + timestamp
     } else if fileExists("package-lock.json") {
       run_command("npm update")
-      show "✓ Dependencies updated."
+      TERM.success("Dependencies updated.")
       return "Dependencies updated via npm at " + timestamp
     } else {
-      show "⚠️ No recognized lockfile found. Cannot update dependencies."
+      TERM.warning("No recognized lockfile found. Cannot update dependencies.")
       return null
     }
   } catch (err) {
-    show "⚠️ Dependency update failed. Check your package manager and network connection."
-    return err
+    TERM.error("Dependency update failed. Check your package manager and network connection.")
+    err.message
   }
 }
 
-// Run Sesi scripts with optional logging and error handling
-export fn run_sesi(scriptPath: string, localMode: bool, checkMode: bool, logName: string = "sesi_run") -> string {
-  show "⚡ Running Sesi script:" scriptPath "\n"
+// Run Sesi scripts with logging and error handling
+export fn run_sesi(scriptPath: string, localMode: bool, checkMode: bool, logName: string) -> string {
+  TERM.info("Running Sesi script: " + scriptPath + "\n")
 
   if scriptPath == "" || !fileExists(scriptPath) || !ends_with(scriptPath, ".sesi") {
-    show "⚠️ Invalid script path provided:" scriptPath
+    TERM.error("Invalid script path provided: " + scriptPath)
     return "Invalid script path provided: " + scriptPath
   }
 
   if localMode == true {
-    show "  → Local mode enabled (unsandboxed execution)"
+    TERM.info("  → Local mode enabled (unsandboxed execution)")
     localMode = true
   } else if localMode == false || is_null(localMode) {
-    show "  → Local mode disabled (sandboxed execution)"
+    TERM.info("  → Local mode disabled (sandboxed execution)")
     localMode = false
   }
 
   if checkMode == true {
-    show "  → Check mode enabled (dry-run, no changes)\n"
+    TERM.info("  → Check mode enabled (dry-run, no changes)\n")
     checkMode = true
   } else if checkMode == false || is_null(checkMode) {
-    show "  → Check mode disabled (actual execution)\n"
+    TERM.info("  → Check mode disabled (actual execution)\n")
     checkMode = false
   }
 
   try {
     let result = sesi(scriptPath, localMode, checkMode)
-    if len(logName) > 0 {
+    if logName == "" || is_null(logName) {
+      logName = "sesi_run"
       let logText = "[" + timestamp + "]\n" + "\n✓ Executed " + scriptPath + " successfully.\n"
       if checkMode {
         logText = "[" + timestamp + "]\n" + "Check mode result for " + scriptPath + ": " + result + "\n"
       }
       log(logName, logText)
-      show "\n✓ Script output logged to:" logName
+      TERM.success("Script output logged to:" + logName)
     }
     return result
   } catch (err) {
-    if len(logName) > 0 {
-      log(logName, "[" + timestamp + "]\n" + "ERROR: Sesi script execution failed.\nScript: " + scriptPath + "\nReason: " + str(err) + "\n")
-      show "⚠️ Script execution failed. See log:" logName
-      return err
+    if logName != "" && !is_null(logName) {
+      log(logName, "[" + timestamp + "]\n" + "ERROR: Sesi script execution failed.\nScript: " + scriptPath + "\nReason: " + err.message + "\n")
+      TERM.error("Script execution failed. See log: " + logName)
+      err.message
     } else {
-      show "⚠️ Script execution failed. No log path provided."
+      TERM.error("Script execution failed. No log path provided.")
     }
   }
 }
 
-// NPM actions
+/* NPM actions */
 // Installs dependencies from package.json using npm (or a specific npm package [optionally globally])
 export fn npm_install(packageName: string = "", global: bool = false) -> any {
-  show "⚡ Running npm install..."
+  TERM.info("Running npm install...")
   try {
     let cmd = "npm install "
     if packageName != "" {
@@ -282,81 +284,81 @@ export fn npm_install(packageName: string = "", global: bool = false) -> any {
       cmd = cmd + " -g"
     }
     run_command(cmd)
-    show "✓ Success!"
+    TERM.success("Success!")
     return "Installed npm dependencies successfully at " + timestamp
   } catch (err) {
-    show "⚠️ npm install failed. Check your package.json and network connection."
-    return err
+    TERM.error("npm install failed. Check your package.json and network connection.")
+    err.message
   }
 }
 
 // Uninstalls a specific npm package (optionally globally) using npm
 export fn npm_uninstall(packageName: string, global: bool) -> any {
-  show "⚡ Uninstalling npm package:" packageName
+  TERM.info("Uninstalling npm package: " + packageName)
   let cmd = "npm uninstall " + packageName
   if global == true {
     cmd = cmd + " -g"
   }
   try {
     run_command(cmd)
-    show "✓ Success!"
+    TERM.success("Success!")
     return "Uninstalled " + packageName + " successfully at " + timestamp
   } catch (err) {
-    show "⚠️ npm uninstall failed for package:" packageName
-    return err
+    TERM.error("npm uninstall failed for package: " + packageName)
+    err.message
   }
 }
 
 // Updates dependencies in package.json using npm
 export fn npm_update() -> any {
-  show "⚡ Running npm update..."
+  TERM.info("Running npm update...")
   try {
     run_command("npm update")
-    show "✓ Success!"
+    TERM.success("Success!")
     return "npm dependencies updated successfully at " + timestamp
   } catch (err) {
-    show "⚠️ npm update failed. Check your package.json and network connection."
-    return err
+    TERM.error("npm update failed. Check your package.json and network connection.")
+    err.message
   }
 }
 
 // Audits npm dependencies for vulnerabilities
 export fn npm_audit_and_fix() -> any {
-  show "⚡ Running npm audit..."
+  TERM.info("Running npm audit...")
   try {
     let auditReport = run_command("npm audit")
     let fixResult = ""
-    show "✓ npm audit completed. Report:\n" auditReport
+    TERM.success("npm audit completed. Report:\n" + auditReport)
     if contains(auditReport, "found 0 vulnerabilities") {
-      show "  → No vulnerabilities found."
+      TERM.success("  → No vulnerabilities found.")
     } else {
-      show "  → Vulnerabilities detected. Attempting automatic fix..."
+      TERM.info("  → Vulnerabilities detected. Attempting automatic fix...")
       fixResult = run_command("npm audit fix")
-      show "  → npm audit fix result:\n" fixResult
+      TERM.info("  → npm audit fix result:\n" + fixResult)
       if fixResult == auditReport {
-        show "  → Trying 'npm audit fix --force' for deeper fixes..."
+        TERM.info("  → Trying 'npm audit fix --force' for deeper fixes...")
         fixResult = run_command("npm audit fix --force")
       }
-      show "  → npm audit fix --force result:\n" fixResult
+      TERM.info("  → npm audit fix --force result:\n" + fixResult)
     }
     return auditReport || fixResult
   } catch (err) {
-    show "⚠️ npm audit failed. Check your package.json and network connection."
-    return err
+    TERM.error("npm audit failed. Check your package.json and network connection.")
+    return err.message
   }
 }
 
-// NPM script runner
+// NPM script runner.
 // Executes a specific npm script defined in package.json
 export fn npm_run(scriptName: string) -> any {
-  show "⚡ Running npm script:" scriptName
+  TERM.info("Running npm script: " + scriptName)
   try {
     let output = run_command("npm run " + scriptName)
-    show "✓ npm script executed successfully. Output:\n" output
+    TERM.success("npm script executed successfully. Output:\n" + output)
     return output
   } catch (err) {
-    show "⚠️ npm script execution failed for:" scriptName
-    return err
+    TERM.error("npm script execution failed for: " + scriptName)
+    return err.message
   }
 }
 
@@ -387,15 +389,16 @@ export fn snapshot_dir(dir: string) -> any {
     }
     return to_json(entries)
   } catch (err) {
-    return err
+    return err.message
   }
 }
 
 // Polls a directory for changes by comparing snapshots written to a state file.
+//
 // intervalMs: polling delay in milliseconds; maxChecks: how many times to poll (0 = infinite)
 // onChange: a string shell command to exec when a change is detected
 export fn watch_dir(dir: string, stateFile: string, intervalMs: number, maxChecks: number, onChange: string) -> number {
-  show "👁  Watching directory:" dir
+  TERM.info(" 👁 Watching directory:" + dir)
   let prev = snapshot_dir(dir)
   writeFile(stateFile, prev)
   let checks = 0
@@ -405,13 +408,13 @@ export fn watch_dir(dir: string, stateFile: string, intervalMs: number, maxCheck
     sleep(intervalMs)
     let curr = snapshot_dir(dir)
     if curr != prev {
-      show "🔔 Change detected in" dir "at" str(time())
+      TERM.info("Change detected in " + dir + " at " + str(time()))
       if len(onChange) > 0 {
         try {
           let result = run_command(onChange)
-          show "  → onChange output:" result
+          TERM.info("  → onChange output:" + result)
         } catch (err) {
-          show "  ⚠️ onChange command failed."
+          TERM.error("onChange command failed.")
         }
       }
       writeFile(stateFile, curr)
@@ -424,7 +427,7 @@ export fn watch_dir(dir: string, stateFile: string, intervalMs: number, maxCheck
       }
     }
   }
-  show "✓ watch_dir: stopped after" str(checks) "check(s)."
+  TERM.success("watch_dir: stopped after " + str(checks) + " check(s).")
   return checks
 }
 
@@ -435,7 +438,7 @@ export fn spawn_watch_dir(dir: string, stateFile: string, intervalMs: number, on
   script = script + "watch_dir(\"" + dir + "\", \"" + stateFile + "\", " + str(intervalMs) + ", 0, \"" + onChange + "\")\n"
   writeFile(workerPath, script)
   let pid = spawn(workerPath)
-  show "🚀 Directory watcher spawned — PID:" str(pid) "watching:" dir
+  TERM.box("Directory watcher spawned — PID:" + str(pid) + " watching: " + dir)
   return pid
 }
 
@@ -446,14 +449,14 @@ export fn spawn_watch_dir(dir: string, stateFile: string, intervalMs: number, on
 // Runs a shell command once after a given delay (milliseconds)
 export fn run_after(delayMs: number, command: string) -> string {
   allow "std/time" in with {sleep}
-  show "⏳ Scheduling command in" str(delayMs) "ms:" command
+  TERM.info("Scheduling command in " + str(delayMs) + "ms: " + command)
   sleep(delayMs)
   try {
     let out = run_command(command)
-    show "✓ Scheduled command executed." out
+    TERM.success("Scheduled command executed.\n" + out)
     return out
   } catch (err) {
-    show "⚠️ Scheduled command failed:" command
+    TERM.error("Scheduled command failed: " + command)
     return ""
   }
 }
@@ -462,24 +465,24 @@ export fn run_after(delayMs: number, command: string) -> string {
 // Returns an array of each run's output string
 export fn run_interval(command: string, intervalMs: number, repetitions: number) -> array<string> {
   allow "std/time" in with {sleep}
-  show "🔁 Running command every" str(intervalMs) "ms ×" str(repetitions) ":" command
+  TERM.info("Running command every " + str(intervalMs) + "ms × " + str(repetitions) + ": " + command)
   let outputs = []
   let i = 0
   while i < repetitions {
     try {
       let out = run_command(command)
       push(outputs, out)
-      show "  [run " str(i + 1) "/" str(repetitions) "]" out
+      TERM.info("  [run " + str(i + 1) + "/" + str(repetitions) + "]" + out)
     } catch (err) {
       push(outputs, "ERROR")
-      show "  ⚠️ Run" str(i + 1) "failed."
+      TERM.error("  ⚠️ Run " + str(i + 1) + " failed.")
     }
     i = i + 1
     if i < repetitions {
       sleep(intervalMs)
     }
   }
-  show "✓ run_interval complete —" str(len(outputs)) "executions."
+  TERM.success("run_interval complete — " + str(len(outputs)) + " executions.")
   return outputs
 }
 
@@ -490,7 +493,7 @@ export fn spawn_scheduled(command: string, intervalMs: number, repetitions: numb
   script = script + "show \"Scheduled worker finished.\" str(len(results)) \"runs.\"\n"
   writeFile(workerPath, script)
   let pid = spawn(workerPath)
-  show "🚀 Scheduled task spawned — PID:" str(pid)
+  TERM.box("Scheduled task spawned — PID:" + str(pid))
   return pid
 }
 
@@ -504,7 +507,7 @@ export fn env_get(varName: string) -> string {
   try {
     value = env(varName)
   } catch (e1) {
-    show "⚠️ Could not read env var:" varName
+    TERM.error("⚠️ Could not read env var: " + varName)
   }
 
   return value
@@ -514,7 +517,7 @@ export fn env_get(varName: string) -> string {
 export fn env_set(varName: string, varValue: string) -> any {
   try {
     run_command("powershell -Command \"[System.Environment]::SetEnvironmentVariable('" + varName + "', '" + varValue + "', 'User')\"")
-    show "✓ env_set (Windows User scope):" varName "=" varValue
+    TERM.success("env_set (Windows User scope): " + varName + "=" + varValue)
     return "Success!"
   } catch (e1) {
     try {
@@ -527,10 +530,10 @@ export fn env_set(varName: string, varValue: string) -> any {
         profile = ""
       }
       writeFile("~/.profile", profile + line)
-      show "✓ env_set (Unix ~/.profile):" varName "=" varValue
+      TERM.success("env_set (Unix ~/.profile): " + varName + "=" + varValue)
       return "Success!"
     } catch (e2) {
-      show "⚠️ env_set failed for:" varName
+      TERM.error("env_set failed for:" + varName)
       return "Failed to set environment variable: " + e2
     }
   }
@@ -545,7 +548,7 @@ export fn env_list() -> string {
     try {
       raw = run_command("env")
     } catch (e2) {
-      show "⚠️ env_list: could not retrieve environment variables."
+      TERM.error("env_list: could not retrieve environment variables.")
       return "{}"
     }
   }
@@ -558,39 +561,42 @@ export fn env_list() -> string {
 
 // Returns true if a process with the given name is currently running
 export fn process_running(processName: string) -> bool {
-  let found = false
   try {
-    let out = run_command("powershell -Command \"Get-Process -Name '" + processName + "' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name\"")
-    let trimmed = split(out, "\n")[0]
-    if len(trimmed) > 0 {
-      found = true
+    run("command -v pgrep")
+    try {
+      let out = run("pgrep -x " + processName)
+      let trimmed = split(out, "\n")[0]
+      return len(trimmed) > 0
+    } catch (e2) {
+      return false
     }
   } catch (e1) {
-    try {
-      let out = run_command("pgrep -x " + processName)
-      let trimmed = split(out, "\n")[0]
-      if len(trimmed) > 0 {
-        found = true
-      }
-    } catch (e2) {
-      found = false
-    }
   }
-  return found
+
+  try {
+    let out = run("powershell -Command \"Get-Process -Name '" + processName + "' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name\"")
+    let trimmed = split(out, "\n")[0]
+    if len(trimmed) > 0 {
+      return true
+    }
+  } catch (e3) {
+    return false
+  }
+  return false
 }
 
 // Checks a list of required processes and logs which are up or down
 // Returns an object: { "processName": true/false, ... }
 export fn health_check(processes: array<string>) -> object {
-  show "🩺 Running process health check..."
+  TERM.info("Running process health check...")
   let report = {}
   for proc in processes {
     let alive = process_running(proc)
     report[proc] = alive
     if alive {
-      show "  ✅" proc "is running"
+      TERM.success(proc + " is running")
     } else {
-      show "  ❌" proc "is NOT running"
+      TERM.error(proc + " is NOT running")
     }
   }
   return report
@@ -599,23 +605,23 @@ export fn health_check(processes: array<string>) -> object {
 // Checks if a specific process is running and safely kills it if found. Returns true if the process was terminated.
 export fn kill_process(processName: string) -> bool {
   if process_running(processName) {
-    show "⚠️ Process" processName "is running. Attempting to terminate..."
+    TERM.warning("Process " + processName + " is running. Attempting to terminate...")
     try {
-      run_command("powershell -Command \"Stop-Process -Name '" + processName + "' -Force\"")
-      show "✓ Process terminated successfully:" processName
+      run("powershell -Command \"Stop-Process -Name '" + processName + "' -Force\"")
+      TERM.success("Process terminated successfully: " + processName)
       return true
     } catch (e1) {
       try {
-        run_command("pkill -f " + processName)
-        show "✓ Process terminated successfully (Unix fallback):" processName
+        run("pkill -f " + processName)
+        TERM.success("Process terminated successfully (Unix fallback): " + processName)
         return true
       } catch (e2) {
-        show "⚠️ Failed to terminate process:" processName
+        TERM.error("Failed to terminate process: " + processName)
         return false
       }
     }
   } else {
-    show "ℹ️ Process" processName "is not running."
+    TERM.info("Process " + processName + " is not running.")
     return false
   }
 }
@@ -624,17 +630,17 @@ export fn kill_process(processName: string) -> bool {
 export fn restart_process(processName: string, startCommand: string) -> bool {
   let wasRunning = process_running(processName)
   if wasRunning {
-    show "⚠️ Restarting process:" processName
+    TERM.warning("Restarting process: " + processName)
     kill_process(processName)
   } else {
-    show "ℹ️ Process" processName "was not running. Starting it now."
+    TERM.info("Process " + processName + " was not running. Starting it now.")
   }
   try {
     run_command(startCommand)
-    show "✓ Process started successfully:" processName
+    TERM.success("Process started successfully: " + processName)
     return true
   } catch (err) {
-    show "⚠️ Failed to start process:" processName
+    TERM.error("Failed to start process: " + processName)
     return false
   }
 }
@@ -648,22 +654,17 @@ export fn backup_dir(sourceDir: string, backupFolder: string) -> string {
   make_dir(backupFolder)
   let ts = timestamp
   let zipName = backupFolder + "/backup_" + ts + ".zip"
-  show "💾 Backing up" sourceDir "→" zipName
+  TERM.info("Backing up " + sourceDir + " → " + zipName)
   let ok = false
   try {
-    run_command("zip -r " + zipName + " " + sourceDir)
+    zip(sourceDir, zipName)
     ok = true
-  } catch (e1) {
-    try {
-      run_command("powershell Compress-Archive -Path " + sourceDir + " -DestinationPath " + zipName + " -Force")
-      ok = true
-    } catch (e2) {
-      show "⚠️ Backup failed — no zip utility found."
-      return ""
-    }
+  } catch (e) {
+    TERM.error("Backup failed — no zip utility found.")
+    return ""
   }
   if ok {
-    show "✓ Backup written:" zipName
+    TERM.success("Backup written: " + zipName)
   }
   return zipName
 }
@@ -685,7 +686,7 @@ export fn scan_files(rootDir: string, extension: string) -> string {
       // Windows PowerShell
       out = run_command("powershell -Command \"Get-ChildItem -Path '" + rootDir + "' -Recurse -Filter '" + filter + "' | Select-Object -ExpandProperty FullName\"")
     } catch (e2) {
-      show "⚠️ scan_files: could not enumerate files in" rootDir
+      TERM.error("scan_files: could not enumerate files in " + rootDir)
       return ""
     }
   }
@@ -722,17 +723,17 @@ export fn diff_files(fileA: string, fileB: string, reportPath: string) -> string
     try {
       diffOut = run_command("powershell -Command \"Compare-Object (Get-Content '" + fileA + "') (Get-Content '" + fileB + "')\"")
     } catch (e2) {
-      show "⚠️ diff_files: diff utility not available."
+      TERM.error("diff_files: diff utility not available.")
       return ""
     }
   }
   if len(diffOut) == 0 {
-    show "✓ Files are identical:" fileA fileB
+    TERM.success("Files are identical: " + fileA + " " + fileB)
   } else {
-    show "🔍 Diff found between" fileA "and" fileB
+    TERM.warning("Diff found between " + fileA + " and " + fileB)
     if len(reportPath) > 0 {
       writeFile(reportPath, diffOut)
-      show "  → Diff written to:" reportPath
+      TERM.info("Diff written to: " + reportPath)
     }
   }
   return diffOut
@@ -747,90 +748,90 @@ export fn diff_files(fileA: string, fileB: string, reportPath: string) -> string
 // These wrappers call that CLI so encryption stays in Sesi's own implementation.
 
 // Encrypts a file in-place using Sesi's AES-256-CBC engine.
-// The file is overwritten with:  <16-byte hex IV>:<hex ciphertext>
+// The file is overwritten with:  `<16-byte hex IV>:<hex ciphertext>`
 export fn encrypt_file(filePath: string, password: string) -> any {
-  show "🔒 Encrypting:" filePath
+  TERM.info("Encrypting: " + filePath)
   let encrypted = ""
   try {
     let contents = readFile(filePath)
     encrypted = encrypt(contents, password)
-    show "✓ Encrypted:" filePath
+    TERM.success("Encrypted: " + filePath)
     return encrypted
   } catch (err) {
-    show "⚠️ encrypt failed for:" filePath
-    return err
+    TERM.error("encrypt failed for: " + filePath)
+    TERM.error(err.message)
   }
 }
 
 // Decrypts a file in-place that was encrypted.
 export fn decrypt_file(filePath: string, password: string) -> any {
-  show "🔓 Decrypting:" filePath
+  TERM.info("Decrypting: " + filePath)
   let decrypted = ""
   try {
     let contents = readFile(filePath)
     decrypted = decrypt(contents, password)
-    show "✓ Decrypted:" filePath
+    TERM.success("Decrypted: " + filePath)
     return decrypted
   } catch (err) {
-    show "⚠️ decrypt failed for:" filePath
-    return err
+    TERM.error("decrypt failed for: " + filePath)
+    TERM.error(err.message)
   }
 }
 
 // Encrypts a file, runs a callback command, then immediately decrypts it again.
 // Useful for safely committing secrets or passing protected files through a pipeline.
 export fn with_encrypted(filePath: string, password: string, command: string) -> bool {
-  show "🔐 Encrypting before pipeline step:" filePath
+  TERM.info("Encrypting before pipeline step: " + filePath)
   let encOk = encrypt_file(filePath, password)
   if !encOk {
-    show "⚠️ with_encrypted: aborting — could not encrypt" filePath
+    TERM.error("with_encrypted: aborting — could not encrypt " + filePath)
     return false
   }
   let cmdOut = ""
   try {
     cmdOut = run_command(command)
-    show "  → Pipeline output:" cmdOut
+    TERM.info("Pipeline output: " + cmdOut)
   } catch (err) {
-    show "  ⚠️ Pipeline command failed:" command
+    TERM.error("Pipeline command failed: " + command)
   }
   let decOk = decrypt_file(filePath, password)
   if !decOk {
-    show "⚠️ with_encrypted: decrypt failed — file may still be encrypted:" filePath
+    TERM.error("with_encrypted: decrypt failed — file may still be encrypted: " + filePath)
     return false
   }
-  show "✓ with_encrypted: pipeline complete, file restored."
+  TERM.success("with_encrypted: pipeline complete, file restored.")
   return true
 }
 
 // Decrypts a file, runs a callback command, then immediately re-encrypts it again.
 // Useful for safely committing secrets or passing protected files through a pipeline.
 export fn with_decrypted(filePath: string, password: string, command: string) -> bool {
-  show "🔐 Decrypting before pipeline step:" filePath
+  TERM.info("Decrypting before pipeline step: " + filePath)
   let decOk = decrypt_file(filePath, password)
   if !decOk {
-    show "⚠️ with_decrypted: aborting — could not decrypt" filePath
+    TERM.error("with_decrypted: aborting — could not decrypt " + filePath)
     return false
   }
   let cmdOut = ""
   try {
     cmdOut = run_command(command)
-    show "  → Pipeline output:" cmdOut
+    TERM.info("Pipeline output: " + cmdOut)
   } catch (err) {
-    show "  ⚠️ Pipeline command failed:" command
+    TERM.error("Pipeline command failed: " + command)
   }
   let encOk = encrypt_file(filePath, password)
   if !encOk {
-    show "⚠️ with_decrypted: encrypt failed — file may still be decrypted:" filePath
+    TERM.error("with_decrypted: encrypt failed — file may still be decrypted: " + filePath)
     return false
   }
-  show "✓ with_decrypted: pipeline complete, file restored."
+  TERM.success("with_decrypted: pipeline complete, file restored.")
   return true
 }
 
 // Encrypts every .sesi file found in a directory (non-recursive, in-place).
 // Returns an array of the file paths that were successfully encrypted.
 export fn encrypt_dir(dir: string, password: string) -> array<string> {
-  show "🔒 Batch-encrypting .sesi files in:" dir
+  TERM.info("Batch-encrypting .sesi files in: " + dir)
   let files = list_dir(dir)
   let done = []
   for file in files {
@@ -844,14 +845,14 @@ export fn encrypt_dir(dir: string, password: string) -> array<string> {
       }
     }
   }
-  show "✓ encrypt_dir: encrypted" str(len(done)) "file(s) in" dir
+  TERM.success("encrypt_dir: encrypted " + str(len(done)) + " file(s) in " + dir)
   return done
 }
 
 // Decrypts every file in a directory that matches Sesi's AES format.
 // Tries to decrypt each file; silently skips files that aren't encrypted.
 export fn decrypt_dir(dir: string, password: string) -> array<string> {
-  show "🔓 Batch-decrypting files in:" dir
+  TERM.info("Batch-decrypting files in: " + dir)
   let files = list_dir(dir)
   let done = []
   for file in files {
@@ -861,7 +862,7 @@ export fn decrypt_dir(dir: string, password: string) -> array<string> {
       push(done, fullPath)
     }
   }
-  show "✓ decrypt_dir: decrypted" str(len(done)) "file(s) in" dir
+  TERM.success("decrypt_dir: decrypted " + str(len(done)) + " file(s) in " + dir)
   return done
 }
 
@@ -869,6 +870,7 @@ export fn decrypt_dir(dir: string, password: string) -> array<string> {
 // Tool Registry
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Returns a dictionary of all registered shell tools with their descriptions.
 export fn shell_tools() {
   let tool_refs = {}
 
@@ -921,6 +923,6 @@ export fn shell_tools() {
   register_tool("decrypt_dir",         decrypt_dir,         "Batch-decrypt all files in a directory in-place")
 
   let _registry = list_tools()
-  show "📦 shell-automation tool registry loaded —" str(len(_registry)) "tools available"
+  TERM.box("shell-automation tool registry loaded — " + str(len(_registry)) + " tools available")
   return to_json(tool_refs)
 }
