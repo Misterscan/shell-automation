@@ -1,47 +1,27 @@
-<svg width="860" height="180" xmlns="http://www.w3.org/2000/svg">
+<svg width="860" height="216" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="bg" y2="0%" x2="100%" y1="0%" x1="0%">
-    <stop offset="0%" stop-color="#142206" />
-    <stop offset="50%" stop-color="#3f6212" />
-    <stop offset="100%" stop-color="#65a30d" />
+    <linearGradient id="bg" x1="0%" y1="100%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#082127" />
+    <stop offset="32%" stop-color="#082127" />
+    <stop offset="100%" stop-color="#165052" />
+  </linearGradient>
+    <radialGradient id="glow" cx="87%" cy="25%" r="55%">
+    <stop offset="0%" stop-color="#7af5ba" stop-opacity="0.25" />
+    <stop offset="100%" stop-color="#7af5ba" stop-opacity="0" />
+  </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#a9ddff" />
+    <stop offset="100%" stop-color="#7af5ba" />
   </linearGradient>
   </defs>
-  <rect x="0" y="0" width="860" height="180" fill="url(#bg)" ry="14" rx="14" />
-  <line x1="40" y1="24" x2="40" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="72" y1="24" x2="72" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="104" y1="24" x2="104" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="136" y1="24" x2="136" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="168" y1="24" x2="168" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="200" y1="24" x2="200" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="232" y1="24" x2="232" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="264" y1="24" x2="264" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="296" y1="24" x2="296" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="328" y1="24" x2="328" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="360" y1="24" x2="360" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="392" y1="24" x2="392" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="424" y1="24" x2="424" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="456" y1="24" x2="456" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="488" y1="24" x2="488" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="520" y1="24" x2="520" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="552" y1="24" x2="552" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="584" y1="24" x2="584" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="616" y1="24" x2="616" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="648" y1="24" x2="648" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="680" y1="24" x2="680" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="712" y1="24" x2="712" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="744" y1="24" x2="744" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="776" y1="24" x2="776" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="808" y1="24" x2="808" y2="156" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="40" y1="24" x2="820" y2="24" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="40" y1="48" x2="820" y2="48" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="40" y1="72" x2="820" y2="72" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="40" y1="96" x2="820" y2="96" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="40" y1="120" x2="820" y2="120" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <line x1="40" y1="144" x2="820" y2="144" stroke="#84cc16" opacity="0.08" stroke-width="1" />
-  <rect x="24" y="24" width="812" height="132" fill="rgba(255,255,255,0.06)" ry="14" rx="14" />
-  <rect x="40" y="36" width="6" height="108" fill="#84cc16" ry="3" rx="3" />
-  <rect x="740" y="36" width="80" height="6" fill="#84cc16" ry="3" rx="3" />
-  <rect x="774" y="36" width="46" height="46" fill="rgba(255,255,255,0.12)" ry="10" rx="10" />
-  <text x="430" y="82" font-size="52" fill="#ffffff" font-weight="700" font-family="system-ui, -apple-system, sans-serif" text-anchor="middle">Shell Automation</text>
-  <text x="430" y="116" font-size="18" fill="#ecfccb" font-weight="400" font-family="system-ui, -apple-system, sans-serif" text-anchor="middle">Handle git, process management, and file operations all from your scripts.</text>
+  <rect x="0" y="0" width="860" height="216" fill="url(#bg)" rx="20" />
+  <rect x="0" y="0" width="860" height="216" fill="url(#glow)" rx="20" />
+  <rect x="0.5" y="0.5" width="859" height="215" fill="none" rx="19.5" stroke="#7af5ba" stroke-opacity="0.32" />
+  <rect x="622" y="26" width="212" height="164" fill="#082127" rx="16" fill-opacity="0.36" stroke="#7af5ba" stroke-opacity="0.3" />
+  <circle cx="728" cy="108" r="64" fill="none" stroke="#7af5ba" stroke-opacity="0.16" stroke-dasharray="2 5" />
+  <path d="M 20 42 h 12 m -6 -6 v 12 M 89 23 h 14 m -7 -7 v 14 M 101 96 h 12 m -6 -6 v 12" fill="none" transform="translate(656 49)" stroke="#7af5ba" stroke-width="1.5" opacity="0.58" stroke-linecap="round" />
+  <path d="M 12 85 C 34 89 37 38 59 35 S 79 75 101 60 Q 119 48 132 23 M 12 98 C 34 102 44 49 62 49 S 85 87 106 70 Q 121 58 132 41" fill="none" transform="translate(656 49)" stroke="url(#accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="54" y="53" width="54" height="4" fill="url(#accent)" rx="2" />
+  <text x="54" y="117" font-size="48" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-weight="750">Shell Automation</text>
+  <text x="0" y="153" font-size="16" fill="#c5f0eb" font-family="system-ui, -apple-system, sans-serif" font-weight="450" transform="translate(54 0) scale(0.6710737179487176 1)">Handle git, process management, and file operations all from your scripts.</text>
 </svg>

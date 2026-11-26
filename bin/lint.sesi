@@ -248,7 +248,7 @@ fn lex(content) {
       }
 
       let type = "IDENTIFIER"
-      let keywords = ["let", "fn", "make", "if", "else", "while", "for", "in", "return", "break", "continue", "try", "catch", "finally", "import", "export", "memory", "true", "false", "null", "show", "prompt", "model", "image", "structured_output", "tool_call", "async", "await", "convert", "from", "to", "allow", "with", "workflow"]
+      let keywords = ["let", "fn", "make", "if", "else", "while", "for", "in", "return", "break", "continue", "try", "catch", "finally", "import", "export", "memory", "true", "false", "null", "show", "prompt", "model", "image", "structured_output", "tool_call", "async", "await", "convert", "from", "to", "allow", "with", "workflow", "as"]
 
       for kw in keywords {
         if lexeme == kw {
@@ -291,6 +291,7 @@ fn lex(content) {
       if type == "allow" { upperType = "ALLOW" }
       if type == "with" { upperType = "WITH" }
       if type == "workflow" { upperType = "WORKFLOW" }
+      if type == "as" { upperType = "AS" }
 
       push(tokens, {"type": upperType, "lexeme": lexeme, "line": line})
       continue
@@ -485,27 +486,29 @@ fn audit_scope(tokens) {
     } else if tok.type == "ALLOW" {
       let cursor = i + 1
       while cursor < n {
-        if tokens[cursor].type == "WITH" { break }
+        if tokens[cursor].type == "WITH" || tokens[cursor].type == "AS" { break }
         if tokens[cursor].type == "EOF" { break }
         cursor = cursor + 1
       }
-      cursor = cursor + 1
-      while cursor < n {
-        if tokens[cursor].type != "NEWLINE" { break }
-        cursor = cursor + 1
-      }
       if cursor < n {
-        if tokens[cursor].type == "IDENTIFIER" {
-          declare_symbol(tokens[cursor].lexeme, cursor, currentScope, false)
-        } else if tokens[cursor].type == "LEFT_BRACE" {
+        cursor = cursor + 1
+        while cursor < n {
+          if tokens[cursor].type != "NEWLINE" { break }
           cursor = cursor + 1
-          while cursor < n {
-            if tokens[cursor].type == "RIGHT_BRACE" { break }
-            if tokens[cursor].type == "EOF" { break }
-            if tokens[cursor].type == "IDENTIFIER" {
-              declare_symbol(tokens[cursor].lexeme, cursor, currentScope, false)
-            }
+        }
+        if cursor < n {
+          if tokens[cursor].type == "IDENTIFIER" {
+            declare_symbol(tokens[cursor].lexeme, cursor, currentScope, false)
+          } else if tokens[cursor].type == "LEFT_BRACE" {
             cursor = cursor + 1
+            while cursor < n {
+              if tokens[cursor].type == "RIGHT_BRACE" { break }
+              if tokens[cursor].type == "EOF" { break }
+              if tokens[cursor].type == "IDENTIFIER" {
+                declare_symbol(tokens[cursor].lexeme, cursor, currentScope, false)
+              }
+              cursor = cursor + 1
+            }
           }
         }
       }
@@ -525,10 +528,10 @@ fn audit_scope(tokens) {
 
   let builtins = [
     "show", "str", "type", "num", "float", "bool", "from_json", "to_json", "encrypt", "decrypt", "speech", "from_speech", "translate", "len",
-    "read_file", "write_file", "append_file", "write_image", "open", "open_file", "list_dir", "make_dir", "rename", "archive", "trash",
-    "exp", "trunc", "random", "sleep", "now", "model", "image", "js", "html", "structured_output", "tool_call", "spawn", "exec", "sesi",
+    "read_file", "write_file", "append_file", "write_image", "open", "open_file", "list_dir", "make_dir", "rename", "archive", "zip", "exists", "get_ext", "trash",
+    "exp", "trunc", "random", "sleep", "now", "model", "image", "js", "html", "structured_output", "tool_call", "spawn", "exec", "run", "sesi",
     "python", "time", "env", "range", "push", "append", "pop", "join", "split", "keys", "values", "array", "PI", "E", "sin", "cos",
-    "tan", "sqrt", "floor", "ceil", "abs", "pow", "log", "parse", "stringify", "workflow", "set_alias", "define_tool", "list_tools",
+    "tan", "sqrt", "floor", "ceil", "abs", "pow", "log", "workflow", "set_alias", "define_tool", "list_tools", "memory_config",
     "error_type", "raise_error", "multi_req", "web_get", "web_send", "listen", "live", "convert", "api", "prompt", "debug", "to_upper",
     "to_lower", "trim", "slice", "swap", "retry", "map", "filter", "reduce", "find", "format", "db_open", "args", "input", "contains",
     "locate", "doc", "media", "audio", "launch", "memory_search", "memory_trim", "lazy", "force", "timeout", "profile", "profile_start",
@@ -1102,8 +1105,13 @@ fn audit_syntax(tokens) {
           if next.type == "IDENTIFIER" {
             let isKeywordCall = false
             if tok.lexeme == "exec" { isKeywordCall = true }
+            if tok.lexeme == "run" { isKeywordCall = true }
             if tok.lexeme == "write_file" { isKeywordCall = true }
             if tok.lexeme == "read_file" { isKeywordCall = true }
+            if tok.lexeme == "append_file" { isKeywordCall = true }
+            if tok.lexeme == "write_image" { isKeywordCall = true }
+            if tok.lexeme == "open_file" { isKeywordCall = true }
+            if tok.lexeme == "open" { isKeywordCall = true }
             if tok.lexeme == "web_get" { isKeywordCall = true }
             if tok.lexeme == "web_send" { isKeywordCall = true }
             if tok.lexeme == "make_dir" { isKeywordCall = true }
@@ -1112,6 +1120,7 @@ fn audit_syntax(tokens) {
             if tok.lexeme == "trash" { isKeywordCall = true }
             if tok.lexeme == "rename" { isKeywordCall = true }
             if tok.lexeme == "archive" { isKeywordCall = true }
+            if tok.lexeme == "zip" { isKeywordCall = true }
             if tok.lexeme == "python" { isKeywordCall = true }
             if tok.lexeme == "js" { isKeywordCall = true }
 
@@ -1570,7 +1579,7 @@ if isSingleFile {
     if success {
       TERM.success("Workspace audit completed.")
       TERM.success("Report compiled.")
-      TERM.warning("\n⚠ Please open 'lint_report.md' to review.")
+      TERM.warning("Please open 'lint_report.md' to review.")
     }
   } catch (e) {
     TERM.error("Failed to compile report:" + str(e))

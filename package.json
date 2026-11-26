@@ -1,6 +1,6 @@
 {
   "name": "shell-automation",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "A self-contained Sesi project",
   "main": "@misterscan/sesi",
   "bin": {
@@ -9,12 +9,12 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "sesi": "node bin/sesi.js",
-    "start": "node bin/sesi.js -l example.sesi",
-    "eval": "node bin/sesi.js -e",
-    "help": "node bin/sesi.js -h",
-    "lint": "node bin/sesi.js bin/lint.sesi",
-    "encrypt": "node bin/sesi.js -enc",
-    "decrypt": "node bin/sesi.js -dec"
+    "sesi": "sesi",
+    "start": "sesi -l example.sesi",
+    "eval": "sesi -e",
+    "help": "sesi -h",
+    "lint": "sesi bin/lint.sesi",
+    "encrypt": "sesi -enc",
+    "decrypt": "sesi -dec"
   }
 }

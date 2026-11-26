@@ -1,13 +1,10 @@
 // Native shell execution wrappers and system automation utilities for Sesi.
 // Integrates directory compilation, git synchronization, command-logging, and more.
-allow "helpers/safe" in with {
-  readFile, fileExists,
-  writeFile, log
-}
+allow "helpers/safe" in with {readFile, fileExists,writeFile, log}
 allow "std/time" in with {format, now}
 allow "lib/ansi" in as TERM
 
-let timestamp = now | format({"timeStyle": "medium", "dateStyle": "short"}) | swap(" ", "_") | swap(":", "-") | swap("/", "-") | swap(",", "")
+fn timestamp() -> string {return now | format({"timeStyle": "medium", "dateStyle": "short"}) | swap(" ", "_") | swap(":", "-") | swap("/", "-") | swap(",", "") }
 
 // Executes a shell command and returns the output, with error handling
 export fn run_command(command: string) -> any {
@@ -27,11 +24,11 @@ export fn run_command_log(command: string, logName: string) -> any {
   TERM.info("Executing command and logging to: " + logName + ".log")
   try {
     let output = run(command)
-    log(logName, "[" + timestamp + "]\n" + output)
+    log(logName, "[" + timestamp() + "]\n" + output)
     TERM.success("Command completed and written to log.")
     return output
   } catch (err) {
-    log(logName, "[" + timestamp + "]\n" + "ERROR: Command execution failed.\nCommand: " + command)
+    log(logName, "[" + timestamp() + "]\n" + "ERROR: Command execution failed.\nCommand: " + command)
     TERM.error("Command execution failed.")
     err.message
   }
@@ -47,7 +44,7 @@ export fn git_commit_and_push(commitMessage: string) -> any {
     TERM.info("  -> Committed changes: " + commitMessage)
     run_command("git push")
     TERM.success("  -> Pushed upstream successfully!")
-    return "Pushed successfully at " + timestamp
+    return "Pushed successfully at " + timestamp()
   } catch (err) {
     TERM.error("Git command failed. Verify repository state and permissions.")
     err.message
@@ -58,24 +55,14 @@ export fn git_commit_and_push(commitMessage: string) -> any {
 export fn zip_directory(sourceDir: string, zipPath: string) -> any {
   TERM.info("Packaging directory: " + sourceDir + " to " + zipPath)
   try {
-    // Mac/Linux native zip
-    run_command("zip -r " + zipPath + " " + sourceDir)
+    zip(sourceDir, zipPath)
     TERM.success("Success!")
-    return "Zip archive created successfully at " + timestamp
-  } catch (e1) {
-    try {
-      // Windows PowerShell fallback
-      run_command("powershell Compress-Archive -Path " + sourceDir + " -DestinationPath " + zipPath + " -Force")
-      TERM.success("Success!")
-      return "Zip archive created successfully at " + timestamp
-    } catch (e2) {
-      TERM.error("Compression failed. Ensure zip CLI or PowerShell archive utilities are installed.")
-      return e2
-    }
+    return "Zip archive created successfully at " + timestamp()
+  } catch (err) {
+    TERM.error("Compression failed. Ensure zip CLI or PowerShell archive utilities are installed.")
+    err.message
   }
 }
-
-
 
 // Curl wrapper for downloading files with error handling
 export fn download_from(url: string, outputPath: string) -> any {
@@ -83,7 +70,7 @@ export fn download_from(url: string, outputPath: string) -> any {
   try {
     run_command("curl -L -o " + outputPath + " " + "\"" + url + "\"")
     TERM.success("Success!")
-    return "Download completed successfully at " + timestamp
+    return "Download completed successfully at " + timestamp()
   } catch (err) {
     TERM.error("Download failed. Check the URL and network connection.")
     err.message
@@ -96,7 +83,7 @@ export fn upload_to(url: string, filePath: string) -> any {
   try {
     run_command("curl -X POST -F 'file=@" + filePath + "' " + url)
     TERM.success("Success!")
-    return "Upload completed successfully at " + timestamp
+    return "Upload completed successfully at " + timestamp()
   } catch (err) {
     TERM.error("Upload failed. Check the URL, file path, and network connection.")
     err.message
@@ -104,9 +91,10 @@ export fn upload_to(url: string, filePath: string) -> any {
 }
 
 // POST template using Sesi's native HTTP client
-export fn POST(url: string, apiKey: string, content_type: string, user_agent: string, data: string) -> any {
-  TERM.info("Sending POST request to URL:" + url)
+export fn POST(url: string, apiKey: string, content_type: string, user_agent: string, data: string | object, jsonResponse: bool = false) -> any {
+  TERM.info("Sending POST request to URL: " + url)
   let response = ""
+  if is_object(data) { data = to_json_str(data) }
   try {
     if len(apiKey) > 0 {
       TERM.info("  → Using API key for authorization.")
@@ -116,8 +104,9 @@ export fn POST(url: string, apiKey: string, content_type: string, user_agent: st
       response = web_send(url, data, {"Content-Type": content_type, "User-Agent": user_agent})
     }
 
-    TERM.success("Success! POST request sent at " + timestamp)
-    return response
+    TERM.success("Success! POST request sent at " + timestamp())
+    if jsonResponse { return from_json(response) }
+    else { return response }
   } catch (err) {
     TERM.error("POST request failed. Check the URL, content type, and network connection.")
     err.message
@@ -125,17 +114,19 @@ export fn POST(url: string, apiKey: string, content_type: string, user_agent: st
 }
 
 // GET template using Sesi's native HTTP client
-export fn GET(url: string, jsonResponse: bool = false) -> any {
+export fn GET(url: string, jsonResponse: bool = false, apiKey: string = "", content_type: string = "", user_agent: string = "") -> any {
   TERM.info("Sending GET request to URL: " + url)
   let response = ""
   try {
-    if jsonResponse == true {
-      response = web_get(url)
-      TERM.success("Success! GET request sent at " + timestamp)
+    if jsonResponse {
+      if apiKey != "" { response = web_get(url, {Authorization: "Bearer " + apiKey, "Content-Type": content_type, "User-Agent": user_agent}) }
+      else { response = web_get(url, {"Content-Type": content_type, "User-Agent": user_agent}) }
+      TERM.success("Success! GET request sent at " + timestamp())
       return from_json(response)
     } else {
-      response = web_get(url)
-      TERM.success("Success! GET request sent at " + timestamp)
+      if apiKey != "" { response = web_get(url, {Authorization: "Bearer " + apiKey, "Content-Type": content_type, "User-Agent": user_agent}) }
+      else { response = web_get(url, {"Content-Type": content_type, "User-Agent": user_agent}) }
+      TERM.success("Success! GET request sent at " + timestamp())
       return response
     }
   } catch (err) {
@@ -167,7 +158,7 @@ export fn brew_update_all() -> any {
   try {
     run_command("brew update")
     run_command("brew upgrade")
-    TERM.success("Success! Homebrew packages updated at " + timestamp)
+    TERM.success("Success! Homebrew packages updated at " + timestamp())
     return true
   } catch (err) {
     TERM.error("Homebrew update failed. Check your network connection and permissions.")
@@ -180,7 +171,7 @@ export fn brew_install(packageName: string) -> any {
   TERM.info("Installing Homebrew package: " + packageName)
   try {
     run_command("brew install " + packageName)
-    TERM.success(packageName + " installed successfully at " + timestamp)
+    TERM.success(packageName + " installed successfully at " + timestamp())
     return "Installed " + packageName
   } catch (err) {
     TERM.error("Homebrew installation failed for: " + packageName)
@@ -190,10 +181,10 @@ export fn brew_install(packageName: string) -> any {
 
 // Updates a specific Homebrew formula or cask to the latest version
 export fn brew_update_package(packageName: string) -> any {
-  TERM.info("Updating Homebrew package:" + packageName)
+  TERM.info("Updating Homebrew package: " + packageName)
   try {
     run_command("brew upgrade " + packageName)
-    TERM.success(packageName + " updated at " + timestamp)
+    TERM.success(packageName + " updated at " + timestamp())
     return "Updated " + packageName
   } catch (err) {
     TERM.error("Package update failed for: " + packageName)
@@ -208,11 +199,11 @@ export fn update_node_dependencies() -> any {
     if fileExists("yarn.lock") {
       run_command("yarn upgrade")
       TERM.success("Dependencies updated.")
-      return "Dependencies updated via Yarn at " + timestamp
+      return "Dependencies updated via Yarn at " + timestamp()
     } else if fileExists("package-lock.json") {
       run_command("npm update")
       TERM.success("Dependencies updated.")
-      return "Dependencies updated via npm at " + timestamp
+      return "Dependencies updated via npm at " + timestamp()
     } else {
       TERM.warning("No recognized lockfile found. Cannot update dependencies.")
       return null
@@ -224,7 +215,7 @@ export fn update_node_dependencies() -> any {
 }
 
 // Run Sesi scripts with logging and error handling
-export fn run_sesi(scriptPath: string, localMode: bool, checkMode: bool, logName: string) -> string {
+export fn run_sesi(scriptPath: string, localMode: bool, checkMode: bool, logName: string, scriptArgs: array) -> string {
   TERM.info("Running Sesi script: " + scriptPath + "\n")
 
   if scriptPath == "" || !fileExists(scriptPath) || !ends_with(scriptPath, ".sesi") {
@@ -233,37 +224,36 @@ export fn run_sesi(scriptPath: string, localMode: bool, checkMode: bool, logName
   }
 
   if localMode == true {
-    TERM.info("  → Local mode enabled (unsandboxed execution)")
+    TERM.info("  → Local mode enabled (unsandboxed)")
     localMode = true
   } else if localMode == false || is_null(localMode) {
-    TERM.info("  → Local mode disabled (sandboxed execution)")
+    TERM.info("  → Local mode disabled (sandboxed)")
     localMode = false
   }
 
   if checkMode == true {
     TERM.info("  → Check mode enabled (dry-run, no changes)\n")
     checkMode = true
-  } else if checkMode == false || is_null(checkMode) {
-    TERM.info("  → Check mode disabled (actual execution)\n")
-    checkMode = false
-  }
+  } else if checkMode == false || is_null(checkMode) { checkMode = false }
 
   try {
-    let result = sesi(scriptPath, localMode, checkMode)
+    let local = ""
+    let check = ""
+    if localMode { local  = "-l" } else { local = "" }
+    if checkMode { check = "-c" } else { check = "" }
+    let result = run("sesi " + scriptPath + " " + local + " " + check + " " + join(scriptArgs, " "))
     if logName == "" || is_null(logName) {
       logName = "sesi_run"
-      let logText = "[" + timestamp + "]\n" + "\n✓ Executed " + scriptPath + " successfully.\n"
-      if checkMode {
-        logText = "[" + timestamp + "]\n" + "Check mode result for " + scriptPath + ": " + result + "\n"
-      }
+      let logText = "[" + timestamp() + "]\n" + "\n✓ Executed " + scriptPath + " successfully.\n"
+      if checkMode { logText = "[" + timestamp() + "]\n" + "Check mode result for " + scriptPath + ": " + result + "\n" }
       log(logName, logText)
-      TERM.success("Script output logged to:" + logName)
+      TERM.success("Script output logged to: " + logName + ".log")
     }
     return result
   } catch (err) {
     if logName != "" && !is_null(logName) {
-      log(logName, "[" + timestamp + "]\n" + "ERROR: Sesi script execution failed.\nScript: " + scriptPath + "\nReason: " + err.message + "\n")
-      TERM.error("Script execution failed. See log: " + logName)
+      log(logName, "[" + timestamp() + "]\n" + "ERROR: Sesi script execution failed.\nScript: " + scriptPath + "\nReason: " + err.message + "\n")
+      TERM.error("Script execution failed. See log: " + logName + ".log")
       err.message
     } else {
       TERM.error("Script execution failed. No log path provided.")
@@ -277,15 +267,11 @@ export fn npm_install(packageName: string = "", global: bool = false) -> any {
   TERM.info("Running npm install...")
   try {
     let cmd = "npm install "
-    if packageName != "" {
-      cmd = cmd + packageName
-    }
-    if global == true {
-      cmd = cmd + " -g"
-    }
+    if packageName != "" { cmd = cmd + packageName }
+    if global == true { cmd = cmd + " -g" }
     run_command(cmd)
     TERM.success("Success!")
-    return "Installed npm dependencies successfully at " + timestamp
+    return "Installed npm dependencies successfully at " + timestamp()
   } catch (err) {
     TERM.error("npm install failed. Check your package.json and network connection.")
     err.message
@@ -296,13 +282,11 @@ export fn npm_install(packageName: string = "", global: bool = false) -> any {
 export fn npm_uninstall(packageName: string, global: bool) -> any {
   TERM.info("Uninstalling npm package: " + packageName)
   let cmd = "npm uninstall " + packageName
-  if global == true {
-    cmd = cmd + " -g"
-  }
+  if global == true { cmd = cmd + " -g" }
   try {
     run_command(cmd)
     TERM.success("Success!")
-    return "Uninstalled " + packageName + " successfully at " + timestamp
+    return "Uninstalled " + packageName + " successfully at " + timestamp()
   } catch (err) {
     TERM.error("npm uninstall failed for package: " + packageName)
     err.message
@@ -315,7 +299,7 @@ export fn npm_update() -> any {
   try {
     run_command("npm update")
     TERM.success("Success!")
-    return "npm dependencies updated successfully at " + timestamp
+    return "npm dependencies updated successfully at " + timestamp()
   } catch (err) {
     TERM.error("npm update failed. Check your package.json and network connection.")
     err.message
@@ -341,7 +325,7 @@ export fn npm_audit_and_fix() -> any {
       }
       TERM.info("  → npm audit fix --force result:\n" + fixResult)
     }
-    return auditReport || fixResult
+    return auditReport || fixResult + " at " + timestamp()
   } catch (err) {
     TERM.error("npm audit failed. Check your package.json and network connection.")
     return err.message
@@ -398,7 +382,7 @@ export fn snapshot_dir(dir: string) -> any {
 // intervalMs: polling delay in milliseconds; maxChecks: how many times to poll (0 = infinite)
 // onChange: a string shell command to exec when a change is detected
 export fn watch_dir(dir: string, stateFile: string, intervalMs: number, maxChecks: number, onChange: string) -> number {
-  TERM.info(" 👁 Watching directory:" + dir)
+  TERM.info(" 👁 Watching directory: " + dir)
   let prev = snapshot_dir(dir)
   writeFile(stateFile, prev)
   let checks = 0
@@ -408,24 +392,18 @@ export fn watch_dir(dir: string, stateFile: string, intervalMs: number, maxCheck
     sleep(intervalMs)
     let curr = snapshot_dir(dir)
     if curr != prev {
-      TERM.info("Change detected in " + dir + " at " + str(time()))
+      TERM.info("Change detected in " + dir + " at " + format(now))
       if len(onChange) > 0 {
         try {
           let result = run_command(onChange)
-          TERM.info("  → onChange output:" + result)
-        } catch (err) {
-          TERM.error("onChange command failed.")
-        }
+          TERM.info("  → onChange output: " + result)
+        } catch (err) { TERM.error("onChange command failed.") }
       }
       writeFile(stateFile, curr)
       prev = curr
     }
     checks = checks + 1
-    if maxChecks > 0 {
-      if checks >= maxChecks {
-        running = false
-      }
-    }
+    if maxChecks > 0 { if checks >= maxChecks { running = false } }
   }
   TERM.success("watch_dir: stopped after " + str(checks) + " check(s).")
   return checks
@@ -438,7 +416,7 @@ export fn spawn_watch_dir(dir: string, stateFile: string, intervalMs: number, on
   script = script + "watch_dir(\"" + dir + "\", \"" + stateFile + "\", " + str(intervalMs) + ", 0, \"" + onChange + "\")\n"
   writeFile(workerPath, script)
   let pid = spawn(workerPath)
-  TERM.box("Directory watcher spawned — PID:" + str(pid) + " watching: " + dir)
+  TERM.box("Directory watcher spawned — PID: " + str(pid) + " watching: " + dir)
   return pid
 }
 
@@ -478,9 +456,7 @@ export fn run_interval(command: string, intervalMs: number, repetitions: number)
       TERM.error("  ⚠️ Run " + str(i + 1) + " failed.")
     }
     i = i + 1
-    if i < repetitions {
-      sleep(intervalMs)
-    }
+    if i < repetitions { sleep(intervalMs) }
   }
   TERM.success("run_interval complete — " + str(len(outputs)) + " executions.")
   return outputs
@@ -488,12 +464,10 @@ export fn run_interval(command: string, intervalMs: number, repetitions: number)
 
 // Spawns a scheduled repeating command as a background worker process
 export fn spawn_scheduled(command: string, intervalMs: number, repetitions: number, workerPath: string) -> number {
-  let script = "allow \"index\" in with {run_interval}\n"
-  script = script + "let results = run_interval(\"" + command + "\", " + str(intervalMs) + ", " + str(repetitions) + ")\n"
-  script = script + "show \"Scheduled worker finished.\" str(len(results)) \"runs.\"\n"
+  prompt script {"allow \"index\" in with {run_interval}\nlet results = run_interval(\""command"\", "str(intervalMs)", "str(repetitions)")\nshow \"Scheduled worker finished.\" str(len(results)) \"runs.\""}
   writeFile(workerPath, script)
   let pid = spawn(workerPath)
-  TERM.box("Scheduled task spawned — PID:" + str(pid))
+  TERM.box("Scheduled task spawned — PID: " + str(pid))
   return pid
 }
 
@@ -504,12 +478,8 @@ export fn spawn_scheduled(command: string, intervalMs: number, repetitions: numb
 // Reads an environment variable by name; returns empty string if not set
 export fn env_get(varName: string) -> string {
   let value = ""
-  try {
-    value = env(varName)
-  } catch (e1) {
-    TERM.error("⚠️ Could not read env var: " + varName)
-  }
-
+  try { value = env(varName) }
+  catch { TERM.error("⚠️ Could not read env var: " + varName) }
   return value
 }
 
@@ -533,7 +503,7 @@ export fn env_set(varName: string, varValue: string) -> any {
       TERM.success("env_set (Unix ~/.profile): " + varName + "=" + varValue)
       return "Success!"
     } catch (e2) {
-      TERM.error("env_set failed for:" + varName)
+      TERM.error("env_set failed for: " + varName)
       return "Failed to set environment variable: " + e2
     }
   }
@@ -541,18 +511,11 @@ export fn env_set(varName: string, varValue: string) -> any {
 
 // Lists all environment variables as a JSON object (name -> value)
 export fn env_list() -> string {
-  let raw = ""
-  try {
-    raw = env()
-  } catch (e1) {
-    try {
-      raw = run_command("env")
-    } catch (e2) {
-      TERM.error("env_list: could not retrieve environment variables.")
-      return "{}"
-    }
+  try { return env() }
+  catch {
+    TERM.error("env_list: could not retrieve environment variables.")
+    return "{}"
   }
-  return raw
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -568,18 +531,19 @@ export fn process_running(processName: string) -> bool {
       let trimmed = split(out, "\n")[0]
       return len(trimmed) > 0
     } catch (e2) {
+      TERM.error("process_running: could not check process: " + processName)
       return false
     }
   } catch (e1) {
+    TERM.error("process_running: could not check process: " + processName)
+    return false
   }
-
   try {
     let out = run("powershell -Command \"Get-Process -Name '" + processName + "' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name\"")
     let trimmed = split(out, "\n")[0]
-    if len(trimmed) > 0 {
-      return true
-    }
+    if len(trimmed) > 0 { return true }
   } catch (e3) {
+    TERM.error("process_running: could not check process: " + processName)
     return false
   }
   return false
@@ -593,11 +557,8 @@ export fn health_check(processes: array<string>) -> object {
   for proc in processes {
     let alive = process_running(proc)
     report[proc] = alive
-    if alive {
-      TERM.success(proc + " is running")
-    } else {
-      TERM.error(proc + " is NOT running")
-    }
+    if alive { TERM.success(proc + " is running") }
+    else { TERM.error(proc + " is NOT running") }
   }
   return report
 }
@@ -632,9 +593,7 @@ export fn restart_process(processName: string, startCommand: string) -> bool {
   if wasRunning {
     TERM.warning("Restarting process: " + processName)
     kill_process(processName)
-  } else {
-    TERM.info("Process " + processName + " was not running. Starting it now.")
-  }
+  } else { TERM.info("Process " + processName + " was not running. Starting it now.") }
   try {
     run_command(startCommand)
     TERM.success("Process started successfully: " + processName)
@@ -651,21 +610,19 @@ export fn restart_process(processName: string, startCommand: string) -> bool {
 
 // Creates a timestamped zip backup of a directory into a backup folder
 export fn backup_dir(sourceDir: string, backupFolder: string) -> string {
-  make_dir(backupFolder)
-  let ts = timestamp
+  let ts = timestamp()
   let zipName = backupFolder + "/backup_" + ts + ".zip"
   TERM.info("Backing up " + sourceDir + " → " + zipName)
   let ok = false
   try {
-    zip(sourceDir, zipName)
+    archive(sourceDir, backupFolder)
+    zip(backupFolder, zipName)
     ok = true
   } catch (e) {
     TERM.error("Backup failed — no zip utility found.")
     return ""
   }
-  if ok {
-    TERM.success("Backup written: " + zipName)
-  }
+  if ok { TERM.success("Backup written: " + zipName) }
   return zipName
 }
 
@@ -673,39 +630,37 @@ export fn backup_dir(sourceDir: string, backupFolder: string) -> string {
 // Recursive File Scanner
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Recursively lists all files under a directory using the platform's find/dir command
-// Returns raw output string; use split(result, "\n") to get individual paths
+// Recursively scans a directory for files with a given extension
+// Returns a newline-separated string of matching file paths
 export fn scan_files(rootDir: string, extension: string) -> string {
-  let out = ""
-  let filter = "*." + extension
-  try {
-    // Unix: find
-    out = run_command("find " + rootDir + " -type f -name '" + filter + "'")
-  } catch (e1) {
-    try {
-      // Windows PowerShell
-      out = run_command("powershell -Command \"Get-ChildItem -Path '" + rootDir + "' -Recurse -Filter '" + filter + "' | Select-Object -ExpandProperty FullName\"")
-    } catch (e2) {
-      TERM.error("scan_files: could not enumerate files in " + rootDir)
-      return ""
+  let root = list_dir(rootDir)
+  let files = []
+  for entry in root {
+    if !contains(entry, ".") {
+      try {
+        let subfiles = list_dir(rootDir + "/" + entry)
+        for file in subfiles {
+          if ends_with(file, "." + extension) {
+            files | push(rootDir + "/" + entry + "/" + file)
+          }
+        }
+      } catch (e) { TERM.error("Failed to list directory: " + entry) }
+    } else {
+      if ends_with(entry, "." + extension) {
+        files | push(rootDir + "/" + entry)
+      }
     }
   }
-  return out
+  return join(files, "\n")
 }
 
 // Counts files matching a given extension under a directory
 export fn count_files(rootDir: string, extension: string) -> number {
   let raw = scan_files(rootDir, extension)
-  if len(raw) == 0 {
-    return 0
-  }
+  if len(raw) == 0 { return 0 }
   let lines = split(raw, "\n")
   let count = 0
-  for line in lines {
-    if len(line) > 0 {
-      count = count + 1
-    }
-  }
+  for line in lines { if len(line) > 0 { count = count + 1 } }
   return count
 }
 
@@ -717,19 +672,16 @@ export fn count_files(rootDir: string, extension: string) -> number {
 // Returns the diff string (empty if files are identical)
 export fn diff_files(fileA: string, fileB: string, reportPath: string) -> string {
   let diffOut = ""
-  try {
-    diffOut = run_command("diff -u " + fileA + " " + fileB)
-  } catch (e1) {
-    try {
-      diffOut = run_command("powershell -Command \"Compare-Object (Get-Content '" + fileA + "') (Get-Content '" + fileB + "')\"")
-    } catch (e2) {
+  try { diffOut = run_command("diff -u " + fileA + " " + fileB) }
+  catch (e1) {
+    try { diffOut = run_command("powershell -Command \"Compare-Object (Get-Content '" + fileA + "') (Get-Content '" + fileB + "')\"") }
+    catch (e2) {
       TERM.error("diff_files: diff utility not available.")
       return ""
     }
   }
-  if len(diffOut) == 0 {
-    TERM.success("Files are identical: " + fileA + " " + fileB)
-  } else {
+  if len(diffOut) == 0 { TERM.success("Files are identical: " + fileA + " " + fileB) }
+  else {
     TERM.warning("Diff found between " + fileA + " and " + fileB)
     if len(reportPath) > 0 {
       writeFile(reportPath, diffOut)
@@ -743,8 +695,8 @@ export fn diff_files(fileA: string, fileB: string, reportPath: string) -> string
 // Encryption / Decryption (Sesi native AES-256-CBC via CLI)
 // ─────────────────────────────────────────────────────────────────────────────
 // Sesi ships a built-in AES-256-CBC encrypt/decrypt command:
-//   node bin/sesi.js -encrypt <file> -p <password>
-//   node bin/sesi.js -decrypt <file> -p <password>
+//   sesi -enc <file> -p <password>
+//   sesi -dec <file> -p <password>
 // These wrappers call that CLI so encryption stays in Sesi's own implementation.
 
 // Encrypts a file in-place using Sesi's AES-256-CBC engine.
@@ -828,22 +780,16 @@ export fn with_decrypted(filePath: string, password: string, command: string) ->
   return true
 }
 
-// Encrypts every .sesi file found in a directory (non-recursive, in-place).
+// Encrypts every file found in a directory (non-recursive, in-place).
 // Returns an array of the file paths that were successfully encrypted.
 export fn encrypt_dir(dir: string, password: string) -> array<string> {
   TERM.info("Batch-encrypting .sesi files in: " + dir)
   let files = list_dir(dir)
   let done = []
   for file in files {
-    let parts = split(file, ".")
-    let ext = parts[len(parts) - 1]
-    if ext == "sesi" {
-      let fullPath = dir + "/" + file
-      let ok = encrypt_file(fullPath, password)
-      if ok {
-        push(done, fullPath)
-      }
-    }
+    let fullPath = dir + "/" + file
+    let ok = encrypt_file(fullPath, password)
+    if ok { push(done, fullPath) }
   }
   TERM.success("encrypt_dir: encrypted " + str(len(done)) + " file(s) in " + dir)
   return done
@@ -858,9 +804,7 @@ export fn decrypt_dir(dir: string, password: string) -> array<string> {
   for file in files {
     let fullPath = dir + "/" + file
     let ok = decrypt_file(fullPath, password)
-    if ok {
-      push(done, fullPath)
-    }
+    if ok { push(done, fullPath) }
   }
   TERM.success("decrypt_dir: decrypted " + str(len(done)) + " file(s) in " + dir)
   return done
