@@ -27,6 +27,8 @@ fn lex(content) {
   let n = len(chars)
   let i = 0
   let line = 1
+  let alpha = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+  let digits = "0123456789"
 
   while i < n {
     let c = chars[i]
@@ -125,7 +127,37 @@ fn lex(content) {
     if c == ";" { push(tokens, {"type": "SEMICOLON", "lexeme": ";", "line": line}); i = i + 1; continue }
     if c == ":" { push(tokens, {"type": "COLON", "lexeme": ":", "line": line}); i = i + 1; continue }
     if c == "." { push(tokens, {"type": "DOT", "lexeme": ".", "line": line}); i = i + 1; continue }
-    if c == "?" { push(tokens, {"type": "QUESTION", "lexeme": "?", "line": line}); i = i + 1; continue }
+    if c == "?" {
+      if i + 1 < n {
+        if chars[i+1] == "." { push(tokens, {"type": "QUESTION_DOT", "lexeme": "?.", "line": line}); i = i + 2; continue }
+      } push(tokens, {"type": "QUESTION", "lexeme": "?", "line": line}); i = i + 1; continue }
+    if c == "$" {
+      if i + 1 < n {
+        let nextChar = chars[i+1]
+        let isAlphaNext = len(split(alpha, nextChar)) > 1
+        if isAlphaNext {
+          let lexeme = "$"
+          i = i + 1
+          while i < n {
+            let char = chars[i]
+            let inAlpha = len(split(alpha, char)) > 1
+            let inDigit = len(split(digits, char)) > 1
+            if inAlpha == false {
+              if inDigit == false {
+                break
+              }
+            }
+            lexeme = lexeme + char
+            i = i + 1
+          }
+          push(tokens, {"type": "DOLLAR_IDENTIFIER", "lexeme": lexeme, "line": line})
+          continue
+        }
+      }
+      push(tokens, {"type": "DOLLAR", "lexeme": "$", "line": line})
+      i = i + 1
+      continue
+    }
 
     // Multi/Single char operators
     if c == "=" {
@@ -224,8 +256,6 @@ fn lex(content) {
 
 
     // Identifiers & Keywords
-    let alpha = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
-    let digits = "0123456789"
     let isAlpha = false
     let isDigit = false
 
@@ -527,7 +557,7 @@ fn audit_scope(tokens) {
   }
 
   let builtins = [
-    "show", "str", "type", "num", "float", "bool", "from_json", "to_json", "encrypt", "decrypt", "speech", "from_speech", "translate", "len",
+    "show", "str", "type", "num", "float", "bool", "from_json", "to_json", "to_json_str", "encrypt", "decrypt", "speech", "from_speech", "translate", "len",
     "read_file", "write_file", "append_file", "write_image", "open", "open_file", "list_dir", "make_dir", "rename", "archive", "zip", "exists", "get_ext", "trash",
     "exp", "trunc", "random", "sleep", "now", "model", "image", "js", "html", "structured_output", "tool_call", "spawn", "exec", "run", "sesi",
     "python", "time", "env", "range", "push", "append", "pop", "join", "split", "keys", "values", "array", "PI", "E", "sin", "cos",
@@ -558,6 +588,7 @@ fn audit_scope(tokens) {
       if skipReference == false {
         if i > 0 {
           if tokens[i - 1].type == "DOT" { skipReference = true }
+          if tokens[i - 1].type == "QUESTION_DOT" { skipReference = true }
         }
       }
       if skipReference == false {
@@ -1334,7 +1365,7 @@ if len(args) > 0 {
     }
   }
 } else {
-  let targetDirs = [".", "main", "chatbot", "helpers", "sesi-studio"]
+  let targetDirs = [".", "lib", "helpers"]
   for dir in targetDirs {
     try {
       let files = list_dir(dir)

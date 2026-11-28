@@ -244,7 +244,7 @@ export fn run_sesi(scriptPath: string, localMode: bool, checkMode: bool, logName
     let result = run("sesi " + scriptPath + " " + local + " " + check + " " + join(scriptArgs, " "))
     if logName == "" || is_null(logName) {
       logName = "sesi_run"
-      let logText = "[" + timestamp() + "]\n" + "\n✓ Executed " + scriptPath + " successfully.\n"
+      let logText = "[" + timestamp() + "]\n" + "\n✓ Executed " + scriptPath + " successfully.\n" + result
       if checkMode { logText = "[" + timestamp() + "]\n" + "Check mode result for " + scriptPath + ": " + result + "\n" }
       log(logName, logText)
       TERM.success("Script output logged to: " + logName + ".log")
@@ -478,8 +478,13 @@ export fn spawn_scheduled(command: string, intervalMs: number, repetitions: numb
 // Reads an environment variable by name; returns empty string if not set
 export fn env_get(varName: string) -> string {
   let value = ""
-  try { value = env(varName) }
-  catch { TERM.error("⚠️ Could not read env var: " + varName) }
+  try {
+    value = env(varName)
+    if is_null(value) && varName == "USER" {
+      value = env("USERNAME")
+    }
+    if is_null(value) { value = "" }
+  } catch { TERM.error("⚠️ Could not read env var: " + varName) }
   return value
 }
 
@@ -523,29 +528,20 @@ export fn env_list() -> string {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Returns true if a process with the given name is currently running
-export fn process_running(processName: string) -> bool {
+export fn process_running(processName: string) -> bool | any {
   try {
-    run("command -v pgrep")
-    try {
-      let out = run("pgrep -x " + processName)
-      let trimmed = split(out, "\n")[0]
-      return len(trimmed) > 0
-    } catch (e2) {
-      TERM.error("process_running: could not check process: " + processName)
-      return false
-    }
+    let out = run("powershell -NoProfile -Command \"if (Get-Process -Name '" + processName + "' -ErrorAction SilentlyContinue | Select-Object -First 1) { Write-Output 'true' } else { Write-Output 'false' }\"")
+    let trimmed = trim(split(out, "\n")[0])
+    return trimmed == "true"
   } catch (e1) {
-    TERM.error("process_running: could not check process: " + processName)
-    return false
+    // PowerShell is unavailable; fall through to the Unix process check.
   }
+
   try {
-    let out = run("powershell -Command \"Get-Process -Name '" + processName + "' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name\"")
-    let trimmed = split(out, "\n")[0]
+    let out = run("pgrep -x " + processName)
+    let trimmed = trim(split(out, "\n")[0])
     if len(trimmed) > 0 { return true }
-  } catch (e3) {
-    TERM.error("process_running: could not check process: " + processName)
-    return false
-  }
+  } catch (e2) { return false }
   return false
 }
 
@@ -672,9 +668,9 @@ export fn count_files(rootDir: string, extension: string) -> number {
 // Returns the diff string (empty if files are identical)
 export fn diff_files(fileA: string, fileB: string, reportPath: string) -> string {
   let diffOut = ""
-  try { diffOut = run_command("diff -u " + fileA + " " + fileB) }
+  try { diffOut = run_command("powershell -Command \"Compare-Object (Get-Content '" + fileA + "') (Get-Content '" + fileB + "')\"") } 
   catch (e1) {
-    try { diffOut = run_command("powershell -Command \"Compare-Object (Get-Content '" + fileA + "') (Get-Content '" + fileB + "')\"") }
+    try { diffOut = run_command("diff -u " + fileA + " " + fileB) }
     catch (e2) {
       TERM.error("diff_files: diff utility not available.")
       return ""
